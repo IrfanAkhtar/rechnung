@@ -21,8 +21,13 @@
         </div>
 
         <div>
-            <input type="text" id="input_RechnNr" name="input_RechnNr" placeholder="e.g. INV-1001" required
+            <label for="input_RechnNr" class="mb-2 block text-sm font-medium text-slate-700">
+                Rechnungsnummer
+            </label>
+            <input type="text" id="input_RechnNr" name="input_RechnNr" placeholder="2026-0011" required
+                autocomplete="off"
                 class="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+            <p class="mt-1 text-xs text-slate-500">Die nächste Nummer wird aus der letzten Rechnung dieses Jahres übernommen.</p>
         </div>
 
         <div>

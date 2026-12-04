@@ -64,6 +64,32 @@ const Invoice = {
     }
 }
 
+const invoiceCounterStorageKey = "laPlanetInvoiceCounters";
+
+function getInvoiceCounters() {
+    const savedCounters = window.localStorage.getItem(invoiceCounterStorageKey);
+    if (savedCounters === null) {
+        return {};
+    }
+
+    const counters = JSON.parse(savedCounters);
+    if (counters === null || typeof counters !== "object" || Array.isArray(counters)) {
+        throw new Error("Der gespeicherte Rechnungsnummernstand ist ungültig.");
+    }
+
+    for (const [year, value] of Object.entries(counters)) {
+        if (!/^\d{4}$/.test(year) || !Number.isSafeInteger(value) || value < 1) {
+            throw new Error("Der gespeicherte Rechnungsnummernstand ist ungültig.");
+        }
+    }
+
+    return counters;
+}
+
+function formatInvoiceNumber(year, sequence) {
+    return `${year}-${String(sequence).padStart(4, "0")}`;
+}
+
 const Components = {
 
     //param controls 
@@ -89,8 +115,9 @@ const Components = {
      {  
         //this.btn_gen_invoice.addEventListener('click', () => Components.showInvoicePanel())
         this.btn_gen_pdf_invoice.addEventListener('click', () => {
-            Components.showInvoicePanel()
-            window.print()
+            if (Components.showInvoicePanel()) {
+                window.print()
+            }
         })
         console.log("Events attached")
      },
@@ -114,16 +141,60 @@ const Components = {
             this.RechnGesamt.innerHTML = Params.Gesamtsumme;
         },
         'showInvoicePanel': function () {
+            if (!this.inp_RechnGesamt.checkValidity()) {
+                this.inp_RechnGesamt.reportValidity();
+                return false;
+            }
+
+            const invoiceNumber = this.inp_rechnNr.value.trim();
+            const match = /^(\d{4})-(\d+)$/.exec(invoiceNumber);
+            if (!match) {
+                window.alert("Bitte geben Sie die Rechnungsnummer im Format YYYY-NNNN ein (z. B. 2026-0011).");
+                return false;
+            }
+
+            const year = match[1];
+            const sequence = Number(match[2]);
+            if (!Number.isSafeInteger(sequence) || sequence < 1) {
+                window.alert("Die laufende Rechnungsnummer muss eine positive Zahl sein.");
+                return false;
+            }
+
+            try {
+                const counters = getInvoiceCounters();
+                const lastSequence = counters[year] || 0;
+                if (lastSequence > 0 && sequence !== lastSequence + 1) {
+                    window.alert(`Für ${year} ist die nächste Rechnungsnummer ${formatInvoiceNumber(year, lastSequence + 1)}.`);
+                    return false;
+                }
+
+                counters[year] = sequence;
+                window.localStorage.setItem(invoiceCounterStorageKey, JSON.stringify(counters));
+            } catch (error) {
+                window.alert(`Die Rechnungsnummer konnte nicht gespeichert werden: ${error.message}`);
+                return false;
+            }
+
             this.paramsPanel.style.display = "none";
             this.invoicePanel.style.display = "";
             this.getParameters();
             Invoice.docorate(this.customer);
             this.printParameters();
+            return true;
     }
 }
 
 document.addEventListener("DOMContentLoaded", (event) => {
     Components.attachEvents();
+    try {
+        const year = String(new Date().getFullYear());
+        const counters = getInvoiceCounters();
+        if (counters[year]) {
+            Components.inp_rechnNr.value = formatInvoiceNumber(year, counters[year] + 1);
+        }
+    } catch (error) {
+        window.alert(`Der gespeicherte Rechnungsnummernstand konnte nicht geladen werden: ${error.message}`);
+    }
 });
 
 /*
